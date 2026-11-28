@@ -1,6 +1,6 @@
-# XGBoost — From Scratch
+# XGBoost — From-Scratch Implementation with In-Place Tree Updates
 
-A complete, research-grade implementation of **XGBoost from scratch** in pure Python/NumPy, extended with **in-place incremental tree updates** for adapting to concept drift in streaming data — without retraining from scratch.
+An implementation of **XGBoost from scratch** in pure Python/NumPy, extended with **in-place incremental tree updates** (adapted from Lin et al., 2025, arXiv:2502.01634) for adapting to distribution shift in streaming data — without retraining from scratch.
 
 ---
 
@@ -68,7 +68,7 @@ Evaluated on standard benchmarks with $T=50$ estimators, $\text{depth}=4$, $\eta
 
 ### Incremental Update — Concept Drift Adaptation Benchmark
 
-Setup: 2,000 synthetic samples (20 features, 8 informative, 10% label noise), 90/10 split. The streaming batch experiences feature mean shifts drawn from $\mathcal{N}(0, 0.5)$ to simulate concept drift. Evaluated on the drifted stream ($T=10$ trees, $\eta=0.05$, $\sigma=0.5$):
+Setup: 2,000 synthetic samples (20 features, 8 informative, 10% label noise), 90/10 split. The streaming batch experiences zero-mean Gaussian feature-mean shifts (standard deviation `0.5`) to simulate covariate shift. Evaluated on the drifted stream ($T=10$ trees, $\eta=0.05$, $\sigma=0.5$; default reference split `random_state=42` shown below):
 
 | Model | Training Regimen | Streaming Drift Handling | Accuracy | F1 |
 |---|---|---|---|---|
@@ -76,11 +76,12 @@ Setup: 2,000 synthetic samples (20 features, 8 informative, 10% label noise), 90
 | **Full Retrain** | 1,800 + 200 drifted | Retrained from scratch on pooled data ($O(N)$ rebuild) | 0.8100 | 0.8100 |
 | **Incremental Update** | 1,800 clean | **In-place adaptation** on 200 drifted ($O(1)$ on stable nodes) | **0.8300** | **0.8300** |
 
-#### Multi-Run Statistical Distribution (20 Independent Seeds)
-Across 20 independent trials with varying synthetic distributions and drift perturbations:
-- **Mean accuracy improvement over frozen baseline**: **+5.7%**
-- **Adaptation reliability**: **95.0%** of runs show equal or superior accuracy vs frozen baseline
-- **Median gap closed relative to full retrain**: **100.0%** (in several trials, selective in-place adaptation outperforms pooled retraining because pooled retrain is dominated by the 90% historical distribution).
+#### Multi-Run Summary (20 Independent Seeds, `0..19`)
+Across 20 independent seeds varying both synthetic dataset generation and shift vectors:
+- **Static Baseline (frozen)**: **76.9 ± 4.4%** accuracy
+- **Incremental In-Place Update**: **80.1 ± 4.0%** accuracy (**+3.2 ± 2.6** percentage points / **+4.2%** relative over frozen)
+- **Full Pooled Retrain (unweighted)**: **81.1 ± 4.0%** accuracy
+- **Reliability**: **19 / 20** seeds (**95%**) match or beat the frozen baseline (18 wins, 1 tie); beats unweighted pooled retraining on 5 seeds and ties on 4 without rebuilding stable branches.
 
 ---
 
